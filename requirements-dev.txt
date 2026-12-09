@@ -1,0 +1,4 @@
+# Test dependencies (fake AWS, no real account needed)
+-r requirements.txt
+moto[ec2,s3,logs,cloudwatch]>=5.1
+pytest>=8.0

@@ -1,0 +1,5 @@
+# Scan output can contain account IDs and resource names: keep it out of git.
+reports/
+.venv/
+__pycache__/
+.pytest_cache/

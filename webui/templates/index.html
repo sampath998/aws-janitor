@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}New scan · aws-janitor{% endblock %}
+{% block content %}
+<h1>Find AWS cost savings</h1>
+<p class="lede">Scans your account for unused or idle resources and estimates what they cost.
+  It only reads: it never deletes or changes anything.</p>
+
+{% if error %}<div class="alert bad">{{ error }}</div>{% endif %}
+
+<form method="post" action="{{ url_for('scan') }}" class="card" id="scan-form">
+  <label class="field">
+    <span>AWS profile</span>
+    <select name="profile" required>
+      {% for p in profiles %}
+        <option value="{{ p }}" {% if p == selected_profile %}selected{% endif %}>{{ p }}</option>
+      {% endfor %}
+    </select>
+    <small>Use a read-only profile such as <code>janitor-readonly</code>.</small>
+  </label>
+
+  <fieldset class="field">
+    <legend>Regions</legend>
+    <div class="regions">
+      {% for r in regions %}
+        <label class="check"><input type="checkbox" name="regions" value="{{ r }}"
+          {% if r in default_regions %}checked{% endif %}> {{ r }}</label>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  <button type="submit" id="scan-btn">Run scan</button>
+  <p class="muted" id="scan-wait" hidden>Scanning… this can take a minute or two per region.</p>
+</form>
+
+<div class="card muted">
+  <strong>What it checks:</strong> unattached Elastic IPs, unattached EBS disks, idle or near-idle NAT Gateways,
+  log groups that keep logs forever, and large S3 buckets without a storage-tiering rule.
+</div>
+
+<script>
+  document.getElementById('scan-form').addEventListener('submit', function () {
+    document.getElementById('scan-btn').disabled = true;
+    document.getElementById('scan-wait').hidden = false;
+  });
+</script>
+{% endblock %}

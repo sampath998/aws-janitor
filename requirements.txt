@@ -1,0 +1,3 @@
+# Runtime dependencies for the local web UI (python -m webui)
+boto3>=1.40
+flask>=3.1

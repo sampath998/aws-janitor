@@ -14,6 +14,53 @@ Together these scripts found ~$2,000/month in waste during a recent audit.
 
 ---
 
+## Web UI (read-only)
+
+A small local web app that runs the same kinds of checks and shows the results as a
+manager-friendly report: estimated savings per month and year, a breakdown by category,
+a table of findings with a recommendation for each, and CSV, JSON or PDF export.
+
+**It cannot delete anything.** It has two safety locks:
+
+1. Every AWS client is wrapped in a read-only guard (`webui/readonly.py`) that blocks any
+   API call that isn't `describe_*`, `list_*` or `get_*` before it reaches AWS. A test also
+   checks the source code for write calls.
+2. Use it with a read-only IAM identity. A ready-made policy is in
+   [`iam/janitor-readonly-policy.json`](iam/janitor-readonly-policy.json), with an explicit
+   Deny on deletes as a guardrail.
+
+It also fixes problems found in the shell scripts. Failed AWS calls are shown as errors
+instead of quietly counting as "nothing found". S3 sizes are read from each bucket's own
+region. Near-idle NAT Gateways (less than 10 MB in 7 days) are flagged, not only those with
+exactly 0 bytes.
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+export AWS_PROFILE=janitor-readonly                     # your read-only profile
+export JANITOR_DEFAULT_REGIONS=us-east-1,ap-south-1      # optional: regions ticked by default
+python -m webui
+# open http://127.0.0.1:8080
+```
+
+The app only listens on `127.0.0.1`, so nobody else on your network can open it. Each scan
+is also saved as JSON in `reports/web/`, which git ignores because it holds account details.
+
+Checks: unattached Elastic IPs, unattached EBS volumes, idle or near-idle NAT Gateways,
+log groups with no retention, and S3 buckets over 1 GB without a tiering rule.
+
+Costs are estimates from AWS on-demand list prices (`webui/pricing.py`), not your bill.
+
+Run the tests (they use a fake AWS, so no credentials are needed):
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+---
+
 ## Scripts
 
 ### `compute/`

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Results · aws-janitor{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>AWS cost savings report</h1>
+    <p class="muted">Account {{ r.account }} · profile {{ r.profile or "default" }} ·
+      {{ r.regions | join(", ") }} · {{ r.finished_at }}</p>
+  </div>
+  <div class="actions noprint">
+    <a class="btn" href="{{ url_for('show_csv', scan_id=scan_id) }}">Download CSV</a>
+    <a class="btn" href="{{ url_for('show_json', scan_id=scan_id) }}">JSON</a>
+    <button class="btn" onclick="window.print()">Print / PDF</button>
+    <a class="btn" href="{{ url_for('index') }}">New scan</a>
+  </div>
+</div>
+
+<p class="lede">
+  We found about <strong>${{ "{:,.0f}".format(r.monthly_total) }} a month</strong>
+  (${{ "{:,.0f}".format(r.annual_total) }} a year) in possible savings across {{ r.findings | length }} findings.
+  {{ r.count(QUICK_WIN) }} are quick wins and {{ r.count(VERIFY) }} need the owner's sign-off first.
+  Nothing has been changed.
+</p>
+
+{% if r.errors %}
+<div class="alert bad">
+  <strong>This report is incomplete.</strong> {{ r.errors | length }} check(s) failed, so some savings may be missing:
+  <ul>
+    {% for e in r.errors %}<li><code>{{ e.check }}</code> in {{ e.region }}: {{ e.message }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<section class="tiles">
+  <div class="card tile"><span class="muted">Possible savings / month</span><span class="num">${{ "{:,.0f}".format(r.monthly_total) }}</span></div>
+  <div class="card tile"><span class="muted">Possible savings / year</span><span class="num">${{ "{:,.0f}".format(r.annual_total) }}</span></div>
+  <div class="card tile"><span class="muted">Quick wins</span><span class="num ok">{{ r.count(QUICK_WIN) }}</span></div>
+  <div class="card tile"><span class="muted">Need owner sign-off</span><span class="num warn">{{ r.count(VERIFY) + r.count(REVIEW) }}</span></div>
+</section>
+
+{% if categories %}
+<section class="card">
+  <h2>Where the savings are (estimated $ / month)</h2>
+  {% for name, value in categories %}
+  <div class="bar-row">
+    <span class="bar-label">{{ name }}</span>
+    <span class="bar"><span style="width: {{ (value / top * 100) | round(1) }}%"></span></span>
+    <span class="bar-value">${{ "{:,.2f}".format(value) }}</span>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Findings</h2>
+  {% if r.findings %}
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Status</th><th>What</th><th>Region</th><th>Est. $ / month</th><th>Recommendation</th></tr></thead>
+      <tbody>
+        {% for f in r.findings %}
+        <tr>
+          <td><span class="badge {% if f.status == QUICK_WIN %}ok{% elif f.status == VERIFY %}warn{% else %}info{% endif %}">{{ f.status }}</span></td>
+          <td><strong>{{ f.name }}</strong><br><span class="muted">{{ f.category }} · <code>{{ f.resource_id }}</code></span><br>{{ f.detail }}</td>
+          <td>{{ f.region }}</td>
+          <td class="n">{% if f.monthly_usd is not none %}${{ "{:,.2f}".format(f.monthly_usd) }}{% else %}–{% endif %}</td>
+          <td>{{ f.recommendation }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>No findings. {% if r.errors %}Some checks failed, so this may not be the full picture.{% endif %}</p>
+  {% endif %}
+</section>
+
+<p class="muted small">Costs are estimates from AWS on-demand list prices, not your bill. Prices vary by region.
+  Confirm in AWS Cost Explorer before quoting them.</p>
+{% endblock %}
